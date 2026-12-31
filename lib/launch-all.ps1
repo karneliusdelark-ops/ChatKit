@@ -6,7 +6,8 @@
 # При запуске всегда перезапускает старые процессы кита (чтобы обновления применялись).
 $ErrorActionPreference = 'SilentlyContinue'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$logDir = Join-Path $root 'logs'
+$kitRoot = Split-Path -Parent $root
+$logDir = Join-Path $kitRoot 'logs'
 if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 $logFile = Join-Path $logDir 'launcher.log'
 function Log($m) { try { Add-Content -Path $logFile -Value ((Get-Date -Format 'HH:mm:ss') + ' ' + $m) -Encoding UTF8 } catch {} }
@@ -20,7 +21,7 @@ function Show-Message($text, $icon) {
 
 # файлы из интернет-архива помечаются «из недоверенной зоны» — снимаем пометку, чтобы всё запускалось
 try {
-    Get-ChildItem -LiteralPath $root -Recurse -File -Force | ForEach-Object { try { Unblock-File -LiteralPath $_.FullName } catch {} }
+    Get-ChildItem -LiteralPath $kitRoot -Recurse -File -Force | ForEach-Object { try { Unblock-File -LiteralPath $_.FullName } catch {} }
     Log 'unblock done'
 } catch {}
 
@@ -84,7 +85,7 @@ if ($failed.Count -gt 0) {
            'Что проверить:' + "`n" +
            '1) Папка ChatKit лежит в доступном для записи месте (Рабочий стол, Документы), а не в Program Files.' + "`n" +
            '2) Файлы не заблокированы Windows: свойства файлов → «Разблокировать».' + "`n" +
-           '3) Запустите «Диагностика.bat» — отчёт появится на рабочем столе (ChatKit-diagnostics.txt).'
+           '3) Запустите «config\Диагностика.bat» — отчёт появится на рабочем столе (ChatKit-diagnostics.txt).'
     Show-Message $txt 'Warning'
 } else {
     Log 'all started'

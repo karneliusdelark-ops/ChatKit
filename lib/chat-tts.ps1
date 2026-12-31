@@ -7,7 +7,8 @@
 # chat-tts.ps1 (ChatKit) — озвучка чата VK через Silero TTS (Proxmox), локально в наушники/колонки.
 $ErrorActionPreference = 'SilentlyContinue'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$logDir = Join-Path $root 'logs'
+$kitRoot = Split-Path -Parent $root
+$logDir = Join-Path $kitRoot 'logs'
 if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 $logFile = Join-Path $logDir 'chat-tts.log'
 function Log($m) { try { Add-Content -Path $logFile -Value ((Get-Date -Format 'HH:mm:ss') + ' ' + $m) -Encoding UTF8 } catch {} }
@@ -265,7 +266,7 @@ function Synthesize($text, $voice) {
 $script:seen = @{}
 $script:started = $false
 $queue = New-Object System.Collections.Generic.List[object]
-$tmpDir = Join-Path $root 'queue'
+$tmpDir = Join-Path $logDir 'queue'
 if (-not (Test-Path $tmpDir)) { New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null }
 
 if (-not $Test -and -not $Voice) {

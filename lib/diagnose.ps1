@@ -1,5 +1,8 @@
 ﻿$ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$kitRoot = Split-Path -Parent $root
+$logDir = Join-Path $kitRoot 'logs'
+if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $lines = New-Object System.Collections.Generic.List[string]
 function Add-Line([string]$s) { $lines.Add($s) }
@@ -130,7 +133,7 @@ Add-Line ''
 
 Add-Line '--- logs ---'
 foreach ($f in @('chat-overlay.log', 'chat-tts.log', 'game-borderless.log', 'game-window-fix.log', 'launcher.log')) {
-    $fp = Join-Path (Join-Path $root 'logs') $f
+    $fp = Join-Path $logDir $f
     Add-Line ('[' + $f + ']')
     if (Test-Path $fp) { Get-Content $fp -Tail 15 | ForEach-Object { Add-Line $_ } } else { Add-Line '(no file)' }
     Add-Line ''
@@ -175,7 +178,7 @@ try {
     Add-Line ('desktop screenshot: ' + $screenPath)
 } catch { Add-Line ('desktop screenshot error: ' + $_.Exception.Message) }
 $text = $lines -join "`r`n"
-$outKit = Join-Path $root 'diagnostics.txt'
+$outKit = Join-Path $logDir 'diagnostics.txt'
 $outDesk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'ChatKit-diagnostics.txt'
 try { [System.IO.File]::WriteAllText($outKit, $text, (New-Object System.Text.UTF8Encoding($true))) } catch {}
 try { [System.IO.File]::WriteAllText($outDesk, $text, (New-Object System.Text.UTF8Encoding($true))) } catch {}

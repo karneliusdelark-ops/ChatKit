@@ -2,7 +2,7 @@
     [switch]$Force,
     [string]$SourceRepo = 'F:\stream\Scripts',
     [string]$TargetDir = 'F:\stream\Dist\ChatKit',
-    [string]$VersionUrl = 'https://raw.githubusercontent.com/karneliusdelark-ops/ChatKit/main/version.txt'
+    [string]$VersionUrl = 'https://raw.githubusercontent.com/karneliusdelark-ops/ChatKit/main/lib/version.txt'
 )
 
 # auto-update.ps1 (ChatKit) — проверка обновлений на GitHub по версии.
@@ -55,7 +55,7 @@ try {
     if (-not $haveMutex) { return }
 
     if (-not (Test-Path -LiteralPath $TargetDir)) { throw ('ChatKit runtime not found: ' + $TargetDir) }
-    $localVersion = Read-LocalVersion (Join-Path $TargetDir 'version.txt')
+    $localVersion = Read-LocalVersion (Join-Path $TargetDir 'lib\version.txt')
     if (-not $localVersion) { $localVersion = '0.0.0' }
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -134,7 +134,7 @@ try {
         try { Unblock-File -LiteralPath $dst } catch {}
         $changed += $rel
     }
-    $newVersion = Read-LocalVersion (Join-Path $TargetDir 'version.txt')
+    $newVersion = Read-LocalVersion (Join-Path $TargetDir 'lib\version.txt')
     Write-UpdateLog ('deployed files: ' + $changed.Count + '; version now: ' + $newVersion + '; restart kit via launch-all')
 } catch {
     Write-UpdateLog ('ERROR: ' + $_.Exception.Message)

@@ -7,8 +7,9 @@
 # чтобы новые настройки применились сразу.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$kitRoot = Split-Path -Parent $root
 $settingsFile = Join-Path $root 'settings.json'
-$logDir = Join-Path $root 'logs'
+$logDir = Join-Path $kitRoot 'logs'
 if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 $uiLog = Join-Path $logDir 'settings.log'
 function Write-UiLog($m) { try { Add-Content -Path $uiLog -Value ((Get-Date -Format 'HH:mm:ss') + ' ' + $m) -Encoding UTF8 } catch {} }
@@ -1282,7 +1283,7 @@ $script:ttsPreviewTimer.Add_Tick({
         Remove-Job $job -Force -ErrorAction SilentlyContinue
         $script:ttsPreviewJob = $null
         $script:ttsPreviewTimer.Stop()
-        $log = Join-Path $root 'logs\chat-tts.log'
+        $log = Join-Path $logDir 'chat-tts.log'
         $tail = @()
         if (Test-Path $log) { $tail = @(Get-Content $log -Encoding UTF8 -Tail 4) }
         if ($tail -match 'preview ok') {
@@ -1338,7 +1339,7 @@ $script:ttsTestTimer.Add_Tick({
         $btnTtsTest.IsEnabled = $true
         $btnTtsTest.Content = 'Проверить голос'
 
-        $log = Join-Path $root 'logs\chat-tts.log'
+        $log = Join-Path $logDir 'chat-tts.log'
         $tail = @()
         if (Test-Path $log) { $tail = @(Get-Content $log -Encoding UTF8 -Tail 6) }
         $line = @($tail | Where-Object { $_ -match 'test ok|test failed|tts http error|test voice=' })
@@ -1360,7 +1361,7 @@ $btnTtsTest.Add_Click({
             Set-Status 'Тест уже идёт, подождите...' 'warn'
             return
         }
-        $log = Join-Path $root 'logs\chat-tts.log'
+        $log = Join-Path $logDir 'chat-tts.log'
         $script:ttsTestLogLen = 0
         if (Test-Path $log) { $script:ttsTestLogLen = (Get-Item $log).Length }
 
@@ -1407,7 +1408,7 @@ $btnPrepare.Add_Click({
     $argLine = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $p + '" -Setup'
     $pr = Start-Process -FilePath $ps -ArgumentList $argLine -WindowStyle Hidden -PassThru
     $pr.WaitForExit(20000) | Out-Null
-    $log = Join-Path $root 'logs\game-window-fix.log'
+    $log = Join-Path $logDir 'game-window-fix.log'
     $tail = @()
     if (Test-Path $log) { $tail = Get-Content $log -Encoding UTF8 -Tail 3 }
     Set-Status ('Подготовка выполнена. ' + ($tail -join ' | ')) 'ok'
@@ -1451,7 +1452,7 @@ $btnStopAll.Add_Click({
 })
 
 $btnLogs = Get-Ctl 'btnLogs'
-$btnLogs.Add_Click({ Start-Process (Join-Path $root 'logs') })
+$btnLogs.Add_Click({ Start-Process $logDir })
 
 $btnDiag = Get-Ctl 'btnDiag'
 $btnDiag.Add_Click({
@@ -1533,7 +1534,7 @@ $btnSave.Add_Click({
     }
     try {
         if (Test-Path $settingsFile) {
-            $bak = Join-Path (Join-Path $root 'backups') ('settings_' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '.json')
+            $bak = Join-Path (Join-Path $logDir 'backups') ('settings_' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '.json')
             New-Item -ItemType Directory -Path (Split-Path $bak) -Force | Out-Null
             Copy-Item $settingsFile $bak -Force
         }

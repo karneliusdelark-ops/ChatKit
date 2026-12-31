@@ -8,7 +8,8 @@
 # -Setup: разовая подготовка (когда игра закрыта) — сразу правит конфиг и ставит FSO-флаг.
 $ErrorActionPreference = 'SilentlyContinue'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$logDir = Join-Path $root 'logs'
+$kitRoot = Split-Path -Parent $root
+$logDir = Join-Path $kitRoot 'logs'
 if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 $logFile = Join-Path $logDir 'game-window-fix.log'
 function Log($m) { try { Add-Content -Path $logFile -Value ((Get-Date -Format 'HH:mm:ss') + ' ' + $m) -Encoding UTF8 } catch {} }
