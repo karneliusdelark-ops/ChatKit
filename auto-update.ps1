@@ -53,7 +53,7 @@ try {
         Write-UpdateLog ('force deploy: ' + $local)
     }
 
-    $tracked = @(Run-Git ls-files)
+    $tracked = @(Run-Git -c core.quotepath=false ls-files)
     $changed = @()
     foreach ($rel in $tracked) {
         if ($rel -eq '.gitignore') { continue }
