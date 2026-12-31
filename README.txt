@@ -292,3 +292,12 @@ GIT
   В репозиторий не попадают settings.json (там зашифрованный токен), logs, backups,
   game-path.txt, tts/queue и tts/voice-assign.json.
   Удалённый репозиторий: https://github.com/karneliusdelark-ops/ChatKit (ветка main).
+
+
+АВТООБНОВЛЕНИЕ
+  Задача Windows «ChatKit Auto Update» каждые 10 минут запускает F:\stream\Scripts\auto-update.ps1:
+  git pull из GitHub → копирование обновлённых файлов в F:\stream\Dist\ChatKit.
+  Не перезаписываются: settings.json, logs, backups, game-path.txt, tts/queue,
+  tts/voice-assign.json, tts/voice-map.json. Если сервисы ChatKit запущены — они
+  перезапускаются; если нет — обновление только раскладывается.
+  Лог: F:\stream\Dist\ChatKit\logs\auto-update.log.
