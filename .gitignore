@@ -10,6 +10,7 @@ settings.json.*
 logs/
 *.log
 game-path.txt
+diagnostics.txt
 backups/
 
 # Runtime state
