@@ -1,0 +1,22 @@
+# Runtime settings and secrets
+settings.json
+settings.*.json
+settings.json.*
+*.bak
+*.tmp
+.env
+
+# Logs and runtime state
+logs/
+*.log
+game-path.txt
+backups/
+
+# TTS runtime state (models are external)
+tts/queue/
+tts/voice-assign.json
+
+# OS / editor junk
+Thumbs.db
+desktop.ini
+.DS_Store
