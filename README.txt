@@ -290,10 +290,10 @@
 GIT И ВЕРСИОНИРОВАНИЕ
   Исходники ChatKit версионируются в Git (ветка main, репозиторий F:\stream\Scripts).
   В репозиторий не попадают settings.json (там зашифрованный токен), logs, backups,
-  game-path.txt, tts/queue и tts/voice-assign.json.
+  game-path.txt, queue, voice-assign.json и voice-map.json.
   Удалённый репозиторий: https://github.com/karneliusdelark-ops/ChatKit (ветка main).
   Версия ChatKit хранится в файле version.txt в корне репозитория и в Dist\ChatKit
-  (одна строка, SemVer: MAJOR.MINOR.PATCH, сейчас 1.0.0). Она показывается в
+  (одна строка, SemVer: MAJOR.MINOR.PATCH, сейчас 1.0.1). Она показывается в
   заголовке окна «Настройки ChatKit» и в отчёте «Диагностика».
   Каждое изменение, которое уезжает в GitHub, сопровождается поднятием версии в
   version.txt (1.0.0 → 1.0.1 → 1.1.0) и коммитом; релизные точки помечаются
@@ -311,8 +311,8 @@ GIT И ВЕРСИОНИРОВАНИЕ
     * версия та же или локальная новее → запуск как обычно;
     * нет интернета / GitHub недоступен → ожидание не больше 8 секунд, запись в лог,
       запуск как обычно.
-  Не перезаписываются: settings.json, logs, backups, game-path.txt, tts/queue,
-  tts/voice-assign.json и существующий tts/voice-map.json.
+  Не перезаписываются: settings.json, logs, backups, game-path.txt, queue,
+  voice-assign.json и voice-map.json.
   Ручной запуск: powershell -File auto-update.ps1 [-Force] (сам сервисы не перезапускает —
   после него нужен «Запустить всё»).
   Лог: F:\stream\Dist\ChatKit\logs\auto-update.log.

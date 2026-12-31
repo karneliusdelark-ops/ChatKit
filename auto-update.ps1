@@ -9,8 +9,8 @@
 # Запускается только при запуске кита (launch-all.ps1); по таймеру не работает.
 # Версия хранится в version.txt (SemVer: MAJOR.MINOR.PATCH). Если версия на GitHub
 # новее локальной — делает git pull в SourceRepo и раскладывает файлы в TargetDir.
-# settings.json, логи, backups, game-path.txt, tts/queue, tts/voice-assign.json
-# и существующий tts/voice-map.json не перезаписываются.
+# settings.json, логи, backups, game-path.txt, queue, voice-assign.json
+# и voice-map.json не перезаписываются.
 $ErrorActionPreference = 'Stop'
 $git = 'F:\Git\cmd\git.exe'
 $logDir = Join-Path $TargetDir 'logs'
@@ -127,8 +127,6 @@ try {
         if ($rel -eq '.gitignore') { continue }
         $src = Join-Path $SourceRepo $rel
         $dst = Join-Path $TargetDir $rel
-        # Пользовательскую карту голосов не затираем обновлением.
-        if ($rel -eq 'tts/voice-map.json' -and (Test-Path -LiteralPath $dst)) { continue }
         if (-not (Test-Path -LiteralPath $src)) { continue }
         $dir = Split-Path -Parent $dst
         if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }

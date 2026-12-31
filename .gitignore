@@ -12,9 +12,10 @@ logs/
 game-path.txt
 backups/
 
-# TTS runtime state (models are external)
-tts/queue/
-tts/voice-assign.json
+# Runtime state
+queue/
+voice-assign.json
+voice-map.json
 
 # OS / editor junk
 Thumbs.db
