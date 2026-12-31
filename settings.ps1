@@ -475,6 +475,13 @@ $xaml = @'
 
 $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml)
 $win = [System.Windows.Markup.XamlReader]::Load($reader)
+try {
+    $verFile = Join-Path $root 'version.txt'
+    if (Test-Path -LiteralPath $verFile) {
+        $kitVer = ([IO.File]::ReadAllText($verFile, [Text.Encoding]::UTF8)).Trim() -replace '^v', ''
+        if ($kitVer -match '^\d+\.\d+\.\d+$') { $win.Title = 'ChatKit — настройки v' + $kitVer }
+    }
+} catch {}
 
 function Get-Ctl($name) { return $win.FindName($name) }
 $channel = Get-Ctl 'channel'

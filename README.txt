@@ -287,17 +287,32 @@
   «Показывать всегда» (окно = 0) по-прежнему держит панель на экране.
 
 
-GIT
+GIT И ВЕРСИОНИРОВАНИЕ
   Исходники ChatKit версионируются в Git (ветка main, репозиторий F:\stream\Scripts).
   В репозиторий не попадают settings.json (там зашифрованный токен), logs, backups,
   game-path.txt, tts/queue и tts/voice-assign.json.
   Удалённый репозиторий: https://github.com/karneliusdelark-ops/ChatKit (ветка main).
+  Версия ChatKit хранится в файле version.txt в корне репозитория и в Dist\ChatKit
+  (одна строка, SemVer: MAJOR.MINOR.PATCH, сейчас 1.0.0). Она показывается в
+  заголовке окна «Настройки ChatKit» и в отчёте «Диагностика».
+  Каждое изменение, которое уезжает в GitHub, сопровождается поднятием версии в
+  version.txt (1.0.0 → 1.0.1 → 1.1.0) и коммитом; релизные точки помечаются
+  git-тегом vX.Y.Z. Не поднял версию — автообновление на других ПК обновление
+  не увидит (обновлять файлы можно вручную: auto-update.ps1 -Force).
 
 
-АВТООБНОВЛЕНИЕ
-  Задача Windows «ChatKit Auto Update» каждые 10 минут запускает F:\stream\Scripts\auto-update.ps1:
-  git pull из GitHub → копирование обновлённых файлов в F:\stream\Dist\ChatKit.
+АВТООБНОВЛЕНИЕ (только при запуске, по версии)
+  Задачи планировщика, проверяющей обновления по таймеру, нет.
+  Проверка идёт только при запуске кита: «Запустить всё.bat» → launch-all.ps1 →
+  auto-update.ps1. Он читает version.txt с GitHub (ветка main) и сравнивает с
+  локальной версией:
+    * версия на GitHub новее → git pull в F:\stream\Scripts и копирование файлов
+      в F:\stream\Dist\ChatKit, затем launch-all запускает сервисы уже с новыми файлами;
+    * версия та же или локальная новее → запуск как обычно;
+    * нет интернета / GitHub недоступен → ожидание не больше 8 секунд, запись в лог,
+      запуск как обычно.
   Не перезаписываются: settings.json, logs, backups, game-path.txt, tts/queue,
-  tts/voice-assign.json, tts/voice-map.json. Если сервисы ChatKit запущены — они
-  перезапускаются; если нет — обновление только раскладывается.
+  tts/voice-assign.json и существующий tts/voice-map.json.
+  Ручной запуск: powershell -File auto-update.ps1 [-Force] (сам сервисы не перезапускает —
+  после него нужен «Запустить всё»).
   Лог: F:\stream\Dist\ChatKit\logs\auto-update.log.

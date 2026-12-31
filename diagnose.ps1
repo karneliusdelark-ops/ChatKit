@@ -8,6 +8,12 @@ Add-Line '=== ChatKit diagnostics ==='
 Add-Line ('time: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
 Add-Line ('computer: ' + $env:COMPUTERNAME + ' / user: ' + $env:USERNAME)
 Add-Line ('powershell: ' + $PSVersionTable.PSVersion.ToString())
+$kitVersion = ''
+try {
+    $verFile = Join-Path $root 'version.txt'
+    if (Test-Path -LiteralPath $verFile) { $kitVersion = ([IO.File]::ReadAllText($verFile, [Text.Encoding]::UTF8)).Trim() -replace '^v', '' }
+} catch {}
+Add-Line ('chatkit version: ' + $(if ($kitVersion) { $kitVersion } else { 'unknown' }))
 Add-Line ''
 
 Add-Line '--- scripts running ---'

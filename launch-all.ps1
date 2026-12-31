@@ -31,6 +31,17 @@ if (-not (Test-Path $settingsPath)) {
     exit 1
 }
 
+# Проверка обновлений на GitHub по версии — только при запуске кита (не по таймеру).
+# Нет сети или GitHub недоступен — не мешаем запуску (внутри auto-update таймаут 8 с).
+try {
+    $updScript = Join-Path $root 'auto-update.ps1'
+    if (Test-Path -LiteralPath $updScript) {
+        $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        Log 'checking updates on github...'
+        & $psExe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $updScript 2>&1 | Out-Null
+    }
+} catch { Log ('update check error: ' + $_.Exception.Message) }
+
 $scripts = @('chat-overlay.ps1', 'chat-tts.ps1', 'game-borderless.ps1', 'game-window-fix.ps1')
 
 function Stop-Kit {
