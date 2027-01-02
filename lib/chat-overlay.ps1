@@ -20,6 +20,15 @@ $settings = $settings | ConvertFrom-Json
 $W = [int]$settings.overlayWidth
 $H = [int]$settings.overlayHeight
 $API = [string]$settings.chatApi
+# Источник чата — виджет общего чата (multichat: VK, Twitch и т.д.), если задан chatWidgetUrl.
+# Ссылка вида http://stream.georoot.su/w/<token>; данные берутся с <ссылка>/data.
+$WidgetUrl = ''
+if ($settings.PSObject.Properties['chatWidgetUrl'] -and $settings.chatWidgetUrl) {
+    $WidgetUrl = ([string]$settings.chatWidgetUrl).Trim()
+    if ($WidgetUrl -and ($WidgetUrl -notmatch '^https?://')) { $WidgetUrl = 'http://' + $WidgetUrl }
+    if ($WidgetUrl -and ($WidgetUrl -notmatch '/data(\?|$)')) { $WidgetUrl = $WidgetUrl.TrimEnd('/') + '/data' }
+}
+$UseWidget = [bool]$WidgetUrl
 
 $GameNames = @([string]$settings.gameProcess)
 if ($settings.gameProcessList) { $GameNames = @($settings.gameProcessList) }
@@ -324,65 +333,108 @@ function Get-ChatJson($url) {
     return ([System.Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json)
 }
 
+function Get-WidgetMessageId($m) {
+    $key = [string]$m.at + '|' + [string]$m.nick + '|' + [string]$m.text + '|' + [string]$m.platform
+    $md5 = [System.Security.Cryptography.MD5]::Create()
+    try {
+        $h = $md5.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($key))
+        return 'w' + ([BitConverter]::ToString($h) -replace '-', '').Substring(0, 16)
+    } finally { $md5.Dispose() }
+}
+
 function Fetch {
     try {
-        $json = $null
-        if ($script:afterId) {
-            try { $json = Get-ChatJson ($API + '&after=' + $script:afterId) } catch { $json = $null }
-            if (-not $json -or -not $json.data -or -not $json.data.chatMessages) {
-                $script:afterMiss++
-                if ($script:afterMiss -ge 3) { $script:afterId = $null; $script:afterMiss = 0 }
-                $json = Get-ChatJson $API
-            }
-        } else {
-            $json = Get-ChatJson $API
-        }
-
-        $users = @{}
-        if ($json.refs -and $json.refs.users) { foreach ($p in $json.refs.users.PSObject.Properties) { $users[$p.Name] = $p.Value } }
-        $badges = $null
-        if ($json.refs -and $json.refs.badges) { $badges = $json.refs.badges }
-
         $nowSrv = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + $script:drift
         $cutoff = $nowSrv - $WindowSec
-
         $fresh = @()
-        $newMsgs = New-Object System.Collections.ArrayList
-        foreach ($m in @($json.data.chatMessages)) {
-            $id = [string]$m.id
-            if ($script:known.ContainsKey($id)) { continue }
-            $script:known[$id] = $true
-            [void]$newMsgs.Add($m)
-            if ((-not $script:keepMode) -and ([long]$m.createdAt -lt $cutoff)) { continue }
 
-            $u = $users[$m.authorId]
-            $nick = if ($u -and $u.nick) { [string]$u.nick } else { 'user' + $m.authorId }
-            $text = [string]$m.text
-            $giftRest = ''
-            $g = Split-Gift $text
-            if ($g) { $nick = $g.name; $giftRest = $g.rest; $text = '' }
-            $role = ''
-            if ($m.flags -and $m.flags.isFirstMessage -eq $true) { $role = 'новичок' }
-            $badge = Get-BadgeName $u $badges
-            $nickKey = $nick.ToLower()
-            if ($script:Admins.ContainsKey($nickKey)) { $badge = 'Администратор' }
-            elseif ($script:Streamers.ContainsKey($nickKey)) { $badge = 'стример' }
-
-            $fresh = $fresh + [pscustomobject]@{
-                id = $id
-                ts = [long]$m.createdAt
-                author = $nick
-                color = if ($u -and $u.nickColor) { [int]$u.nickColor } else { 0 }
-                text = $text
-                badge = $badge
-                role = $role
-                giftRest = $giftRest
+        if ($UseWidget) {
+            $json = Get-ChatJson $WidgetUrl
+            foreach ($m in @($json.chat)) {
+                if (-not $m) { continue }
+                $id = Get-WidgetMessageId $m
+                if ($script:known.ContainsKey($id)) { continue }
+                $script:known[$id] = $true
+                $ts = [long]$m.at
+                if ((-not $script:keepMode) -and ($ts -lt $cutoff)) { continue }
+                $nick = [string]$m.nick
+                if (-not $nick) { $nick = 'user' }
+                $text = [string]$m.text
+                $giftRest = ''
+                $g = Split-Gift $text
+                if ($g) { $nick = $g.name; $giftRest = $g.rest; $text = '' }
+                $role = ''
+                $badge = ''
+                if ($m.mod -eq $true) { $badge = 'модератор' }
+                $nickKey = $nick.ToLower()
+                if ($script:Admins.ContainsKey($nickKey)) { $badge = 'Администратор' }
+                elseif ($script:Streamers.ContainsKey($nickKey)) { $badge = 'стример' }
+                $fresh = $fresh + [pscustomobject]@{
+                    id = $id
+                    ts = $ts
+                    author = $nick
+                    color = 0
+                    text = $text
+                    badge = $badge
+                    role = $role
+                    giftRest = $giftRest
+                }
             }
-        }
+        } else {
+            $json = $null
+            if ($script:afterId) {
+                try { $json = Get-ChatJson ($API + '&after=' + $script:afterId) } catch { $json = $null }
+                if (-not $json -or -not $json.data -or -not $json.data.chatMessages) {
+                    $script:afterMiss++
+                    if ($script:afterMiss -ge 3) { $script:afterId = $null; $script:afterMiss = 0 }
+                    $json = Get-ChatJson $API
+                }
+            } else {
+                $json = Get-ChatJson $API
+            }
 
-        if ($newMsgs.Count -gt 0) {
-            $lastId = [string]($newMsgs[$newMsgs.Count - 1].id)
-            if ($lastId -match '^\d+$' -and $lastId.Length -le 18) { $script:afterId = $lastId } else { $script:afterId = $null }
+            $users = @{}
+            if ($json.refs -and $json.refs.users) { foreach ($p in $json.refs.users.PSObject.Properties) { $users[$p.Name] = $p.Value } }
+            $badges = $null
+            if ($json.refs -and $json.refs.badges) { $badges = $json.refs.badges }
+
+            $newMsgs = New-Object System.Collections.ArrayList
+            foreach ($m in @($json.data.chatMessages)) {
+                $id = [string]$m.id
+                if ($script:known.ContainsKey($id)) { continue }
+                $script:known[$id] = $true
+                [void]$newMsgs.Add($m)
+                if ((-not $script:keepMode) -and ([long]$m.createdAt -lt $cutoff)) { continue }
+
+                $u = $users[$m.authorId]
+                $nick = if ($u -and $u.nick) { [string]$u.nick } else { 'user' + $m.authorId }
+                $text = [string]$m.text
+                $giftRest = ''
+                $g = Split-Gift $text
+                if ($g) { $nick = $g.name; $giftRest = $g.rest; $text = '' }
+                $role = ''
+                if ($m.flags -and $m.flags.isFirstMessage -eq $true) { $role = 'новичок' }
+                $badge = Get-BadgeName $u $badges
+                $nickKey = $nick.ToLower()
+                if ($script:Admins.ContainsKey($nickKey)) { $badge = 'Администратор' }
+                elseif ($script:Streamers.ContainsKey($nickKey)) { $badge = 'стример' }
+
+                $fresh = $fresh + [pscustomobject]@{
+                    id = $id
+                    ts = [long]$m.createdAt
+                    author = $nick
+                    color = if ($u -and $u.nickColor) { [int]$u.nickColor } else { 0 }
+                    text = $text
+                    badge = $badge
+                    role = $role
+                    giftRest = $giftRest
+                }
+            }
+
+            if ($newMsgs.Count -gt 0) {
+                $lastId = [string]($newMsgs[$newMsgs.Count - 1].id)
+                if ($lastId -match '^\d+$' -and $lastId.Length -le 18) { $script:afterId = $lastId } else { $script:afterId = $null }
+            }
         }
 
         $merged = @()

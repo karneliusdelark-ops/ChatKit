@@ -152,17 +152,29 @@ $s = $wc.DownloadString($hp)
 } catch { Add-Line ('ERROR: ' + $_.Exception.Message) }
 Add-Line ''
 
-Add-Line '--- chat API ---'
+Add-Line '--- chat source ---'
 try {
     $wc2 = New-Object System.Net.WebClient
-    try { $wc2.Headers.Add('Origin', 'https://widgets.live.vkvideo.ru') } catch {}
-    $wc2.Headers.Add('Referer', 'https://widgets.live.vkvideo.ru/')
-    $cap = [string]$stg.chatApi
-if (-not $cap) { $cap = 'https://api.live.vkvideo.ru/v8/channel/kriss-i-fafnir/slot/default/chat/messages?limit=3&order=desc' }
-$bytes = $wc2.DownloadData($cap)
-    $j = [System.Text.Encoding]::UTF8.GetString($bytes)
-    Add-Line ('OK, length=' + $j.Length)
-    Add-Line $j.Substring(0, [Math]::Min(400, $j.Length))
+    $widget = ''
+    if ($stg.PSObject.Properties['chatWidgetUrl'] -and $stg.chatWidgetUrl) { $widget = ([string]$stg.chatWidgetUrl).Trim() }
+    if ($widget) {
+        if ($widget -notmatch '^https?://') { $widget = 'http://' + $widget }
+        if ($widget -notmatch '/data(\?|$)') { $widget = $widget.TrimEnd('/') + '/data' }
+        $bytes = $wc2.DownloadData($widget)
+        $j = [System.Text.Encoding]::UTF8.GetString($bytes)
+        $kj = $j | ConvertFrom-Json
+        Add-Line ('widget: ' + $widget)
+        Add-Line ('OK, length=' + $j.Length + ', kind=' + [string]$kj.kind + ', chat messages=' + @($kj.chat).Count)
+    } else {
+        try { $wc2.Headers.Add('Origin', 'https://widgets.live.vkvideo.ru') } catch {}
+        $wc2.Headers.Add('Referer', 'https://widgets.live.vkvideo.ru/')
+        $cap = [string]$stg.chatApi
+        if (-not $cap) { $cap = 'https://api.live.vkvideo.ru/v8/channel/kriss-i-fafnir/slot/default/chat/messages?limit=3&order=desc' }
+        $bytes = $wc2.DownloadData($cap)
+        $j = [System.Text.Encoding]::UTF8.GetString($bytes)
+        Add-Line ('OK, length=' + $j.Length)
+        Add-Line $j.Substring(0, [Math]::Min(400, $j.Length))
+    }
 } catch { Add-Line ('ERROR: ' + $_.Exception.Message) }
 
 try {

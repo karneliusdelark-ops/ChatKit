@@ -19,6 +19,15 @@ $settings = [IO.File]::ReadAllText((Join-Path $root 'settings.json'), [Text.Enco
 if ($settings.Length -gt 0 -and $settings[0] -eq [char]0xFEFF) { $settings = $settings.Substring(1) }
 $settings = $settings | ConvertFrom-Json
 $API = [string]$settings.chatApi
+# Источник чата — виджет общего чата (multichat: VK, Twitch и т.д.), если задан chatWidgetUrl.
+# Ссылка вида http://stream.georoot.su/w/<token>; данные берутся с <ссылка>/data.
+$WidgetUrl = ''
+if ($settings.PSObject.Properties['chatWidgetUrl'] -and $settings.chatWidgetUrl) {
+    $WidgetUrl = ([string]$settings.chatWidgetUrl).Trim()
+    if ($WidgetUrl -and ($WidgetUrl -notmatch '^https?://')) { $WidgetUrl = 'http://' + $WidgetUrl }
+    if ($WidgetUrl -and ($WidgetUrl -notmatch '/data(\?|$)')) { $WidgetUrl = $WidgetUrl.TrimEnd('/') + '/data' }
+}
+$UseWidget = [bool]$WidgetUrl
 $TTS_URL = [string]$settings.ttsUrl
 # 0 = без ограничения: читаем все сообщения и целиком
 $MAX_QUEUE = 0
@@ -290,24 +299,53 @@ function Get-ChatMessages($url) {
 $script:afterId = $null
 $script:afterMiss = 0
 
+function Get-WidgetMessageId($m) {
+    $key = [string]$m.at + '|' + [string]$m.nick + '|' + [string]$m.text + '|' + [string]$m.platform
+    $md5 = [System.Security.Cryptography.MD5]::Create()
+    try {
+        $h = $md5.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($key))
+        return 'w' + ([BitConverter]::ToString($h) -replace '-', '').Substring(0, 16)
+    } finally { $md5.Dispose() }
+}
+
 function Poll {
     try {
-        $json = $null
-        $url = $API
-        if ($script:afterId) { $url = $API + '&after=' + $script:afterId }
-        if ($script:afterId) {
-            try { $json = Get-ChatMessages $url } catch { $json = $null }
-            if (-not $json -or -not $json.data -or -not $json.data.chatMessages) {
-                $script:afterMiss++
-                if ($script:afterMiss -ge 3) { $script:afterId = $null; $script:afterMiss = 0 }
+        $users = @{}
+        $msgs = @()
+        if ($UseWidget) {
+            $json = Get-ChatMessages $WidgetUrl
+            $list = @()
+            foreach ($m in @($json.chat)) {
+                if (-not $m) { continue }
+                $id = Get-WidgetMessageId $m
+                $nick = [string]$m.nick
+                if (-not $nick) { $nick = 'user' }
+                $users[$id] = [pscustomobject]@{ nick = $nick; nickColor = 0; badgeIds = @() }
+                $list += [pscustomobject]@{
+                    id = $id
+                    createdAt = [long]$m.at
+                    text = [string]$m.text
+                    authorId = $id
+                }
+            }
+            $msgs = @($list | Sort-Object createdAt)
+        } else {
+            $json = $null
+            $url = $API
+            if ($script:afterId) { $url = $API + '&after=' + $script:afterId }
+            if ($script:afterId) {
+                try { $json = Get-ChatMessages $url } catch { $json = $null }
+                if (-not $json -or -not $json.data -or -not $json.data.chatMessages) {
+                    $script:afterMiss++
+                    if ($script:afterMiss -ge 3) { $script:afterId = $null; $script:afterMiss = 0 }
+                    $json = Get-ChatMessages $API
+                }
+            } else {
                 $json = Get-ChatMessages $API
             }
-        } else {
-            $json = Get-ChatMessages $API
+            if ($json.refs -and $json.refs.users) { foreach ($p in $json.refs.users.PSObject.Properties) { $users[$p.Name] = $p.Value } }
+            $msgs = @($json.data.chatMessages) | Sort-Object ({ [long]$_.id }) -ErrorAction SilentlyContinue | Sort-Object createdAt
         }
-        $users = @{}
-        if ($json.refs -and $json.refs.users) { foreach ($p in $json.refs.users.PSObject.Properties) { $users[$p.Name] = $p.Value } }
-        $msgs = @($json.data.chatMessages) | Sort-Object ({ [long]$_.id }) -ErrorAction SilentlyContinue | Sort-Object createdAt
         if (-not $script:started) {
             $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
             foreach ($m in $msgs) { if ([long]$m.createdAt -lt ($now - 3)) { $script:seen[[string]$m.id] = $true } }
@@ -315,7 +353,7 @@ function Poll {
             $script:started = $true
             Log ('initialized, seen=' + $script:seen.Count)
         }
-        if ($msgs.Count -gt 0) {
+        if (-not $UseWidget -and $msgs.Count -gt 0) {
             $lastId = [string]$msgs[$msgs.Count - 1].id
             if ($lastId -match '^\d+$' -and $lastId.Length -le 18) { $script:afterId = $lastId } else { $script:afterId = $null }
         }

@@ -219,14 +219,18 @@ $xaml = @'
           <Label Grid.Row="0" Grid.Column="0" Content="Канал VK"/>
           <TextBox Grid.Row="0" Grid.Column="1" x:Name="channel"/>
 
-          <CheckBox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" x:Name="windowMode"
+          <Label Grid.Row="1" Grid.Column="0" Content="Ссылка на чат"/>
+          <TextBox Grid.Row="1" Grid.Column="1" x:Name="widgetUrl"
+                   ToolTip="Ссылка на виджет общего чата (multichat), например http://stream.georoot.su/w/&lt;токен&gt;. Если заполнена, сообщения берутся из него (/data), VK-канал не обязателен."/>
+
+          <CheckBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" x:Name="windowMode"
                     Content="Показывать только сообщения за последние минуты (в тишине панель скрыта)"/>
 
-          <Label Grid.Row="2" Grid.Column="0" Content="Окно показа, сек"/>
-          <TextBox Grid.Row="2" Grid.Column="1" x:Name="windowSec"/>
+          <Label Grid.Row="3" Grid.Column="0" Content="Окно показа, сек"/>
+          <TextBox Grid.Row="3" Grid.Column="1" x:Name="windowSec"/>
 
-          <Label Grid.Row="3" Grid.Column="0" Content="Размер панели, px"/>
-          <Grid Grid.Row="3" Grid.Column="1">
+          <Label Grid.Row="4" Grid.Column="0" Content="Размер панели, px"/>
+          <Grid Grid.Row="4" Grid.Column="1">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*"/>
               <ColumnDefinition Width="28"/>
@@ -237,11 +241,11 @@ $xaml = @'
             <TextBox Grid.Column="2" x:Name="overlayH"/>
           </Grid>
 
-          <Label Grid.Row="4" Grid.Column="0" Content="Привязка панели"/>
-          <ComboBox Grid.Row="4" Grid.Column="1" x:Name="anchor" Style="{StaticResource Combo}"/>
+          <Label Grid.Row="5" Grid.Column="0" Content="Привязка панели"/>
+          <ComboBox Grid.Row="5" Grid.Column="1" x:Name="anchor" Style="{StaticResource Combo}"/>
 
-          <Label Grid.Row="5" Grid.Column="0" Content="Отступ от угла, px"/>
-          <Grid Grid.Row="5" Grid.Column="1">
+          <Label Grid.Row="6" Grid.Column="0" Content="Отступ от угла, px"/>
+          <Grid Grid.Row="6" Grid.Column="1">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*"/>
               <ColumnDefinition Width="28"/>
@@ -252,13 +256,13 @@ $xaml = @'
             <TextBox Grid.Column="2" x:Name="marginY"/>
           </Grid>
 
-          <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource Hint}" VerticalAlignment="Top" Margin="0,8,0,0"
-                     Text="«К окну игры» — панель садится в правый нижний угол окна активной игры (любой, не только Enshrouded; если игры нет — угол экрана). «К экрану» — всегда угол экрана, независимо от игры."/>
+          <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Hint}" VerticalAlignment="Top" Margin="0,8,0,0"
+                     Text="«К окну игры» — панель садится в правый нижний угол окна активной игры (любой, не только Enshrouded; если игры нет — угол экрана). «К экрану» — всегда угол экрана, независимо от игры. «Ссылка на чат» — если заполнена, сообщения берутся из виджета общего чата (multichat), иначе из VK-канала."/>
 
-          <CheckBox Grid.Row="7" Grid.ColumnSpan="2" x:Name="clockOn"
+          <CheckBox Grid.Row="8" Grid.ColumnSpan="2" x:Name="clockOn"
                     Content="Часы под панелью чата (по времени компьютера)"/>
 
-          <Button Grid.Row="8" Grid.Column="1" x:Name="btnOverlayTest" Content="Показать тестовое окно"
+          <Button Grid.Row="9" Grid.Column="1" x:Name="btnOverlayTest" Content="Показать тестовое окно"
                   HorizontalAlignment="Left"/>
         </Grid>
       </TabItem>
@@ -486,6 +490,7 @@ try {
 
 function Get-Ctl($name) { return $win.FindName($name) }
 $channel = Get-Ctl 'channel'
+$widgetUrl = Get-Ctl 'widgetUrl'
 $windowMode = Get-Ctl 'windowMode'
 $windowSec = Get-Ctl 'windowSec'
 $overlayW = Get-Ctl 'overlayW'
@@ -734,6 +739,7 @@ function Load-Settings {
     $s = $script:settings
 
     $channel.Text = [string]$s.channel
+    $widgetUrl.Text = [string]$s.chatWidgetUrl
     $api = [string]$s.chatApi
     $sec = [int]$s.overlayWindowSec
     if ($sec -gt 0) {
@@ -1083,12 +1089,16 @@ function Collect-Settings {
     if (-not ($url -match '^https?://')) { throw 'Адрес TTS должен начинаться с http:// или https://' }
 
     $chan = (([string]$channel.Text).Trim()) -replace '[^\w\-.]', ''
-    if (-not $chan) { throw 'Укажите канал VK (например: kriss-i-fafnir)' }
+    $widget = (([string]$widgetUrl.Text).Trim())
+    if ($widget -and ($widget -notmatch '^https?://')) { $widget = 'http://' + $widget }
+    if ($widget -and ($widget -notmatch '^https?://')) { throw 'Ссылка на чат должна начинаться с http:// или https://' }
+    if (-not $chan -and -not $widget) { throw 'Укажите канал VK или ссылку на чат (виджет)' }
 
     $keep = -not [bool]$windowMode.IsChecked
     $sec = Get-IntValue $windowSec 1 60 'секунд' -name 'Окно показа'
     $limit = $sec
-    $apiUrl = 'https://api.live.vkvideo.ru/v8/channel/' + $chan + '/slot/default/chat/messages?limit=' + $limit + '&order=desc'
+    $apiUrl = [string]$script:settings.chatApi
+    if ($chan) { $apiUrl = 'https://api.live.vkvideo.ru/v8/channel/' + $chan + '/slot/default/chat/messages?limit=' + $limit + '&order=desc' }
 
     $s = $script:settings
     $upd = [ordered]@{}
@@ -1096,6 +1106,7 @@ function Collect-Settings {
 
     $upd['channel'] = $chan
     $upd['chatApi'] = $apiUrl
+    $upd['chatWidgetUrl'] = $widget
     $upd['overlayWindowSec'] = $(if ($keep) { 0 } else { $sec })
     $upd['overlayWidth'] = Get-IntValue $overlayW 320 1920 'ширины' -name 'Ширина панели'
     $upd['overlayHeight'] = Get-IntValue $overlayH 160 1080 'высоты' -name 'Высота панели'
